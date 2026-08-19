@@ -6,6 +6,7 @@ import AivoaCopilot from '../components/AivoaCopilot';
 import DocumentUpload from '../components/DocumentUpload';
 import DocumentList from '../components/DocumentList';
 import AuditTimeline from '../components/AuditTimeline';
+import PdfFirstIntake from '../components/PdfFirstIntake';
 import { fetchComplaint, resetComplaint } from '../store/complaintSlice';
 import { listDocuments, type DocumentDetail, type DocumentRead } from '../services/documentApi';
 
@@ -49,6 +50,7 @@ function ComplaintFormPage() {
   return (
     <div className="workspace-grid">
       <section className="panel form-panel">
+        {!id && <PdfFirstIntake />}
         <ComplaintForm />
 
         {complaintId && (

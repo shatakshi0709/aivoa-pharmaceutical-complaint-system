@@ -79,6 +79,20 @@ h1 {
   padding: 22px;
 }
 
+.pdf-first-intake {
+  border: 1px dashed #cfe0ff;
+  background: #f7faff;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 22px;
+}
+
+.pdf-first-hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #5d6c83;
+}
+
 .copilot-panel {
   padding: 22px;
 }
