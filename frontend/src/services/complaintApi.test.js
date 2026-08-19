@@ -109,6 +109,82 @@ describe('complaintApi', () => {
     });
   });
 
+  describe('getRootCauseRecommendation', () => {
+    it('should send a POST request to the root-cause-recommendation endpoint', async () => {
+      const mockRecommendation = {
+        complaint_id: 1,
+        label: 'AI SUGGESTED — Not a final decision',
+        root_cause: 'Packaging seal failure during transit.',
+        sufficient_evidence: true,
+        rationale: 'Discoloration documented in the complaint.',
+        confidence: 0.7,
+        model_name: 'fake-model',
+        provider: 'fake-provider',
+      };
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockRecommendation,
+      });
+
+      const result = await complaintApi.getRootCauseRecommendation(1);
+
+      expect(global.fetch).toHaveBeenCalledWith('http://localhost:8000/api/complaints/1/root-cause-recommendation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      expect(result).toEqual(mockRecommendation);
+    });
+
+    it('should throw an error on failed request', async () => {
+      global.fetch.mockResolvedValueOnce({
+        ok: false,
+        statusText: 'Service Unavailable',
+        json: async () => ({ detail: 'Root cause recommendation is temporarily unavailable.' }),
+      });
+
+      await expect(complaintApi.getRootCauseRecommendation(1)).rejects.toThrow(
+        'Root cause recommendation is temporarily unavailable.',
+      );
+    });
+  });
+
+  describe('getComplaintSummary', () => {
+    it('should send a POST request to the summary endpoint', async () => {
+      const mockSummary = {
+        complaint_id: 1,
+        label: 'AI-generated — advisory only',
+        summary: 'Apollo Pharmacy reported discolored capsules, batch AMX240602.',
+        sufficient_evidence: true,
+        model_name: 'fake-model',
+        provider: 'fake-provider',
+      };
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockSummary,
+      });
+
+      const result = await complaintApi.getComplaintSummary(1);
+
+      expect(global.fetch).toHaveBeenCalledWith('http://localhost:8000/api/complaints/1/summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      expect(result).toEqual(mockSummary);
+    });
+
+    it('should throw an error on failed request', async () => {
+      global.fetch.mockResolvedValueOnce({
+        ok: false,
+        statusText: 'Service Unavailable',
+        json: async () => ({ detail: 'Complaint summary is temporarily unavailable.' }),
+      });
+
+      await expect(complaintApi.getComplaintSummary(1)).rejects.toThrow(
+        'Complaint summary is temporarily unavailable.',
+      );
+    });
+  });
+
   describe('deleteComplaint', () => {
     it('should send a DELETE request', async () => {
       global.fetch.mockResolvedValueOnce({ ok: true, status: 204 });

@@ -177,4 +177,100 @@ describe('AIReviewPanel', () => {
     expect(await screen.findByText(/risk: model returned malformed output/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Product Defect - Discoloration')).toBeInTheDocument();
   });
+
+  describe('Root Cause Recommendation (bonus feature)', () => {
+    it('is hidden for a SUBMITTER', async () => {
+      renderPanel({ aiAnalysis: BASE_ANALYSIS }, 'SUBMITTER');
+      await screen.findByText('Product Defect - Discoloration');
+      expect(screen.queryByRole('button', { name: 'Suggest Root Cause' })).not.toBeInTheDocument();
+    });
+
+    it('fetches and shows a labeled, advisory-only root cause on demand', async () => {
+      vi.mocked(complaintApi.default.getRootCauseRecommendation).mockResolvedValue({
+        complaint_id: 1,
+        label: 'AI SUGGESTED — Not a final decision',
+        root_cause: 'Packaging seal failure during transit.',
+        sufficient_evidence: true,
+        rationale: 'Discoloration and batch details are documented.',
+        confidence: 0.7,
+        model_name: 'fake-model',
+        provider: 'fake-provider',
+      });
+      renderPanel({ aiAnalysis: BASE_ANALYSIS });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Suggest Root Cause' }));
+
+      expect(await screen.findByText('Packaging seal failure during transit.')).toBeInTheDocument();
+      expect(screen.getByText(/Discoloration and batch details are documented/i)).toBeInTheDocument();
+      expect(complaintApi.default.getRootCauseRecommendation).toHaveBeenCalledWith(1);
+      // Never silently applied to the complaint record
+      expect(complaintApi.default.updateComplaint).not.toHaveBeenCalled();
+    });
+
+    it('shows the insufficient-evidence message instead of inventing a root cause', async () => {
+      vi.mocked(complaintApi.default.getRootCauseRecommendation).mockResolvedValue({
+        complaint_id: 1,
+        label: 'AI SUGGESTED — Not a final decision',
+        root_cause: '',
+        sufficient_evidence: false,
+        rationale: 'There is not enough complaint evidence yet to suggest a root cause.',
+        confidence: 0,
+        model_name: 'n/a',
+        provider: 'n/a',
+      });
+      renderPanel({ aiAnalysis: BASE_ANALYSIS });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Suggest Root Cause' }));
+
+      expect(await screen.findByText(/not enough complaint evidence/i)).toBeInTheDocument();
+    });
+
+    it('shows an error state with a retry action when the request fails', async () => {
+      vi.mocked(complaintApi.default.getRootCauseRecommendation).mockRejectedValue(
+        new Error('Root cause recommendation is temporarily unavailable.'),
+      );
+      renderPanel({ aiAnalysis: BASE_ANALYSIS });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Suggest Root Cause' }));
+      expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    });
+  });
+
+  describe('Complaint Summary (bonus feature)', () => {
+    it('is hidden for a SUBMITTER', async () => {
+      renderPanel({ aiAnalysis: BASE_ANALYSIS }, 'SUBMITTER');
+      await screen.findByText('Product Defect - Discoloration');
+      expect(screen.queryByRole('button', { name: 'Generate Summary' })).not.toBeInTheDocument();
+    });
+
+    it('fetches and shows a labeled, advisory-only complaint summary on demand', async () => {
+      vi.mocked(complaintApi.default.getComplaintSummary).mockResolvedValue({
+        complaint_id: 1,
+        label: 'AI-generated — advisory only',
+        summary: 'Apollo Pharmacy reported discolored Amoxicillin Capsules, batch AMX240602.',
+        sufficient_evidence: true,
+        model_name: 'fake-model',
+        provider: 'fake-provider',
+      });
+      renderPanel({ aiAnalysis: BASE_ANALYSIS });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Generate Summary' }));
+
+      expect(await screen.findByText(/Apollo Pharmacy reported discolored/i)).toBeInTheDocument();
+      expect(complaintApi.default.getComplaintSummary).toHaveBeenCalledWith(1);
+      expect(complaintApi.default.updateComplaint).not.toHaveBeenCalled();
+    });
+
+    it('shows an error state with a retry action when the request fails', async () => {
+      vi.mocked(complaintApi.default.getComplaintSummary).mockRejectedValue(
+        new Error('Complaint summary is temporarily unavailable.'),
+      );
+      renderPanel({ aiAnalysis: BASE_ANALYSIS });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Generate Summary' }));
+      expect(await screen.findByText(/temporarily unavailable/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    });
+  });
 });

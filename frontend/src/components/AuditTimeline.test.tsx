@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
 import AuditTimeline from './AuditTimeline';
 import * as complaintApi from '../services/complaintApi';
@@ -43,27 +43,40 @@ describe('AuditTimeline', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows a loading state while fetching', () => {
+  it('is collapsed by default and expands when the toggle is clicked', () => {
+    vi.mocked(complaintApi.default.getAuditHistory).mockResolvedValue({ items: [] });
+    render(<AuditTimeline complaintId={1} />);
+    expect(screen.queryByText(/No audit events yet/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+  });
+
+  it('shows a loading state while fetching, once expanded', () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockImplementation(() => new Promise(() => {}));
     render(<AuditTimeline complaintId={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(screen.getByText(/Loading audit history/i)).toBeInTheDocument();
   });
 
-  it('shows an empty state when there are no events', async () => {
+  it('shows an empty state when there are no events, once expanded', async () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockResolvedValue({ items: [] });
     render(<AuditTimeline complaintId={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(await screen.findByText(/No audit events yet/i)).toBeInTheDocument();
   });
 
-  it('shows an error state if the fetch fails', async () => {
+  it('shows an error state if the fetch fails, once expanded', async () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockRejectedValue(new Error('Failed to load'));
     render(<AuditTimeline complaintId={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(await screen.findByText('Failed to load')).toBeInTheDocument();
   });
 
-  it('renders each event with its label, actor, and timestamp', async () => {
+  it('renders each event with its label, actor, and timestamp, once expanded', async () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockResolvedValue({ items: SAMPLE_EVENTS });
     render(<AuditTimeline complaintId={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
 
     expect(await screen.findByText('Committed to QMS Ledger')).toBeInTheDocument();
     expect(screen.getByText('AI Analysis Completed')).toBeInTheDocument();
@@ -78,6 +91,7 @@ describe('AuditTimeline', () => {
   it('does not expose raw JSON or database-style objects to the user', async () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockResolvedValue({ items: SAMPLE_EVENTS });
     const { container } = render(<AuditTimeline complaintId={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     await screen.findByText('Committed to QMS Ledger');
 
     expect(container.textContent).not.toMatch(/\{".*":/); // no raw JSON blob rendered
@@ -86,6 +100,7 @@ describe('AuditTimeline', () => {
   it('refetches when refreshToken changes', async () => {
     vi.mocked(complaintApi.default.getAuditHistory).mockResolvedValue({ items: [] });
     const { rerender } = render(<AuditTimeline complaintId={1} refreshToken={1} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     await screen.findByText(/No audit events yet/i);
 
     rerender(<AuditTimeline complaintId={1} refreshToken={2} />);

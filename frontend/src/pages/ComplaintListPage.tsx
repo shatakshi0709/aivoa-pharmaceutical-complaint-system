@@ -45,9 +45,16 @@ function ComplaintListPage() {
   };
 
   return (
-    <section className="panel">
-      <div className="section-header">
-        <h2 className="section-title">Complaints</h2>
+    <section className="panel complaint-list-panel">
+      <div className="section-header complaint-list-header">
+        <div className="page-heading">
+          <h2 className="section-title">Complaints</h2>
+          {!loading && !error && (
+            <span className="badge complaint-count-badge">
+              {complaints.length} {complaints.length === 1 ? 'complaint' : 'complaints'}
+            </span>
+          )}
+        </div>
         <Link to="/complaints/new" className="primary-btn">
           + New Complaint
         </Link>
@@ -58,46 +65,41 @@ function ComplaintListPage() {
       {loading ? (
         <p className="empty-state">Loading complaints...</p>
       ) : complaints.length === 0 ? (
-        <p className="empty-state">No complaints yet. Create the first one to get started.</p>
+        <div className="complaint-empty-state">
+          <p className="complaint-empty-title">No complaints yet</p>
+          <p className="complaint-empty-hint">Create the first one to get started.</p>
+          <Link to="/complaints/new" className="primary-btn">
+            + New Complaint
+          </Link>
+        </div>
       ) : (
-        <table className="complaint-table">
-          <thead>
-            <tr>
-              <th>Complaint #</th>
-              <th>Customer</th>
-              <th>Product</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {complaints.map((complaint) => (
-              <tr key={complaint.id}>
-                <td>
-                  <Link to={`/complaints/${complaint.id}`}>{complaint.complaint_number}</Link>
-                </td>
-                <td>{complaint.customer_name}</td>
-                <td>{complaint.product_name}</td>
-                <td>
-                  <span className={`badge status-${complaint.status.toLowerCase()}`}>{complaint.status}</span>
-                </td>
-                <td>{new Date(complaint.created_at).toLocaleDateString()}</td>
-                <td>
-                  {user?.role === 'ADMIN' && (
-                    <button
-                      className="link-btn danger"
-                      onClick={() => handleDelete(complaint.id)}
-                      disabled={deletingId === complaint.id}
-                    >
-                      {deletingId === complaint.id ? 'Deleting...' : 'Delete'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="complaint-list">
+          {complaints.map((complaint) => (
+            <li key={complaint.id} className="complaint-card">
+              <div className="complaint-card-main">
+                <Link to={`/complaints/${complaint.id}`} className="complaint-card-number">
+                  {complaint.complaint_number}
+                </Link>
+                <p className="complaint-card-subline">
+                  {complaint.customer_name} &middot; {complaint.product_name}
+                </p>
+              </div>
+              <div className="complaint-card-meta">
+                <span className={`badge status-${complaint.status.toLowerCase()}`}>{complaint.status}</span>
+                <span className="complaint-card-date">{new Date(complaint.created_at).toLocaleDateString()}</span>
+                {user?.role === 'ADMIN' && (
+                  <button
+                    className="link-btn danger"
+                    onClick={() => handleDelete(complaint.id)}
+                    disabled={deletingId === complaint.id}
+                  >
+                    {deletingId === complaint.id ? 'Deleting...' : 'Delete'}
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

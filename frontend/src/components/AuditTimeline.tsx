@@ -63,6 +63,7 @@ function AuditTimeline({ complaintId, refreshToken }: Props) {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (!complaintId) {
@@ -84,32 +85,46 @@ function AuditTimeline({ complaintId, refreshToken }: Props) {
     <div className="audit-timeline-section">
       <div className="section-header">
         <h3 className="section-title">Audit History</h3>
+        <button
+          type="button"
+          className="collapse-toggle-btn"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+        >
+          {expanded ? 'Hide' : 'Show'}
+        </button>
       </div>
 
-      {error && <div className="error-box">{error}</div>}
+      {expanded && (
+        <>
+          {error && <div className="error-box">{error}</div>}
 
-      {loading ? (
-        <p className="empty-state">Loading audit history...</p>
-      ) : events.length === 0 ? (
-        <p className="empty-state">No audit events yet.</p>
-      ) : (
-        <ul className="audit-timeline-list">
-          {events.map((event) => (
-            <li key={event.id} className="audit-timeline-item">
-              <div className="audit-timeline-marker" />
-              <div className="audit-timeline-content">
-                <div className="audit-timeline-header">
-                  <strong>{EVENT_LABELS[event.event_type] || event.event_type}</strong>
-                  <span className="audit-timeline-timestamp">{new Date(event.created_at).toLocaleString()}</span>
-                </div>
-                <div className="audit-timeline-meta">
-                  {event.actor_name && <span>{event.actor_name}</span>}
-                  {describeEvent(event) && <span> · {describeEvent(event)}</span>}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+          {loading ? (
+            <p className="empty-state">Loading audit history...</p>
+          ) : events.length === 0 ? (
+            <p className="empty-state">No audit events yet.</p>
+          ) : (
+            <div className="audit-timeline-scroll">
+              <ul className="audit-timeline-list">
+                {events.map((event) => (
+                  <li key={event.id} className="audit-timeline-item">
+                    <div className="audit-timeline-marker" />
+                    <div className="audit-timeline-content">
+                      <div className="audit-timeline-header">
+                        <strong>{EVENT_LABELS[event.event_type] || event.event_type}</strong>
+                        <span className="audit-timeline-timestamp">{new Date(event.created_at).toLocaleString()}</span>
+                      </div>
+                      <div className="audit-timeline-meta">
+                        {event.actor_name && <span>{event.actor_name}</span>}
+                        {describeEvent(event) && <span> · {describeEvent(event)}</span>}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

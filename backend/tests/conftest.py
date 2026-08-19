@@ -15,7 +15,7 @@ from app.models.copilot_message import CopilotMessage
 from app.models.document import Document
 from app.models.qms_ledger import QmsLedgerEntry
 from app.models.user import User, UserRole
-from app.services import ai_service, copilot_service
+from app.services import advisory_service, ai_service, copilot_service
 
 client = TestClient(app)
 
@@ -68,6 +68,19 @@ class FakeLLMProvider:
             'recommendation': 'QA review required',
             'rationale': 'Product defect complaints require formal QA investigation.',
             'confidence': 0.8,
+        },
+        'root_cause': {
+            'root_cause': 'Packaging seal failure during transit likely allowed contamination/discoloration.',
+            'sufficient_evidence': True,
+            'rationale': 'Discoloration and batch details are documented in the complaint and AI analysis.',
+            'confidence': 0.7,
+        },
+        'complaint_summary': {
+            'summary': (
+                'Apollo Pharmacy reported discolored Amoxicillin Capsules (batch AMX240602). '
+                'Classified as a Major Product Defect - Discoloration with High risk; QA review required.'
+            ),
+            'sufficient_evidence': True,
         },
     }
 
@@ -139,12 +152,14 @@ class FakeLLMProvider:
 @pytest.fixture(autouse=True)
 def mock_llm_provider(monkeypatch):
     """Autouse so every test gets a working fake provider by default —
-    individual tests can still monkeypatch `ai_service.get_llm_provider` or
-    `copilot_service.get_llm_provider` again to exercise a specific failure
-    mode. Both modules import `get_llm_provider` independently, so both
-    module-level bindings need patching."""
+    individual tests can still monkeypatch `ai_service.get_llm_provider`,
+    `copilot_service.get_llm_provider`, or `advisory_service.get_llm_provider`
+    again to exercise a specific failure mode. Each module imports
+    `get_llm_provider` independently, so each module-level binding needs
+    patching separately."""
     monkeypatch.setattr(ai_service, 'get_llm_provider', lambda: FakeLLMProvider())
     monkeypatch.setattr(copilot_service, 'get_llm_provider', lambda: FakeLLMProvider())
+    monkeypatch.setattr(advisory_service, 'get_llm_provider', lambda: FakeLLMProvider())
     yield
 
 

@@ -128,6 +128,26 @@ class CopilotIntent(str, enum.Enum):
     CLARIFICATION_NEEDED = 'CLARIFICATION_NEEDED'
 
 
+class RootCauseResult(BaseModel):
+    """Advisory-only root cause suggestion (bonus feature). Never written to
+    the complaint record automatically — a human reviewer remains
+    responsible for accepting, editing, or discarding it."""
+
+    root_cause: str = ''
+    sufficient_evidence: bool = False
+    rationale: str = ''
+    confidence: float = Field(ge=0.0, le=1.0, default=0.0)
+
+
+class ComplaintSummaryResult(BaseModel):
+    """Advisory-only, user-facing complaint summary (bonus feature). Distinct
+    from `AIAnalysisResult.evidence_summary`, which is a short internal
+    justification for the analysis stages, not a reviewer-facing summary."""
+
+    summary: str = ''
+    sufficient_evidence: bool = False
+
+
 class CopilotIntentResult(BaseModel):
     """Structured, validated output of the Copilot's intent parser. `updates`
     is whatever the model proposed — the caller (app/services/copilot_service.py)

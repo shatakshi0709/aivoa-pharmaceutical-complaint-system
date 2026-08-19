@@ -2,6 +2,27 @@ import { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { updateComplaintRecord } from '../store/complaintSlice';
 import { useAuth } from '../auth/AuthContext';
+import complaintApi from '../services/complaintApi';
+
+export interface RootCauseRecommendation {
+  complaint_id: number;
+  label: string;
+  root_cause: string;
+  sufficient_evidence: boolean;
+  rationale: string;
+  confidence: number;
+  model_name: string;
+  provider: string;
+}
+
+export interface ComplaintSummary {
+  complaint_id: number;
+  label: string;
+  summary: string;
+  sufficient_evidence: boolean;
+  model_name: string;
+  provider: string;
+}
 
 export interface AIAnalysis {
   complaint_id: number;
@@ -48,7 +69,45 @@ function AIReviewPanel({ complaintId, aiAnalysis, aiLoading, aiError, onRetry, e
   const [editedValues, setEditedValues] = useState<Record<string, string>>({});
   const [applying, setApplying] = useState<string | null>(null);
 
+  const [rootCause, setRootCause] = useState<RootCauseRecommendation | null>(null);
+  const [rootCauseLoading, setRootCauseLoading] = useState(false);
+  const [rootCauseError, setRootCauseError] = useState<string | null>(null);
+
+  const [summary, setSummary] = useState<ComplaintSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+
   const canReview = user?.role === 'QA_REVIEWER' || user?.role === 'ADMIN';
+
+  // Both bonus features are advisory-only, on-demand (never auto-triggered),
+  // and never write anything back to the complaint record.
+  const fetchRootCause = async () => {
+    if (!complaintId) return;
+    setRootCauseLoading(true);
+    setRootCauseError(null);
+    try {
+      const result = await complaintApi.getRootCauseRecommendation(complaintId);
+      setRootCause(result);
+    } catch (err) {
+      setRootCauseError((err as Error).message);
+    } finally {
+      setRootCauseLoading(false);
+    }
+  };
+
+  const fetchSummary = async () => {
+    if (!complaintId) return;
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      const result = await complaintApi.getComplaintSummary(complaintId);
+      setSummary(result);
+    } catch (err) {
+      setSummaryError((err as Error).message);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const applyField = async (key: string, complaintField: string, value: string, reviewAction: 'accept' | 'modify') => {
     if (!complaintId) return;
@@ -215,6 +274,75 @@ function AIReviewPanel({ complaintId, aiAnalysis, aiLoading, aiError, onRetry, e
                 );
               })}
           </ul>
+        </div>
+      )}
+
+      {canReview && (
+        <div className="ai-box full-width" style={{ marginTop: 16 }}>
+          <div className="ai-header">
+            <strong>Root Cause Recommendation</strong>
+            <span className="ai-pill">AI SUGGESTED — Not a final decision</span>
+          </div>
+
+          {!rootCause && !rootCauseLoading && !rootCauseError && (
+            <button className="secondary-btn" onClick={fetchRootCause}>
+              Suggest Root Cause
+            </button>
+          )}
+
+          {rootCauseLoading && <p className="empty-state">Generating root cause recommendation...</p>}
+
+          {rootCauseError && (
+            <>
+              <div className="error-box">{rootCauseError}</div>
+              <button className="secondary-btn" onClick={fetchRootCause}>
+                Retry
+              </button>
+            </>
+          )}
+
+          {rootCause &&
+            !rootCauseLoading &&
+            (rootCause.sufficient_evidence ? (
+              <>
+                <p>{rootCause.root_cause}</p>
+                {rootCause.rationale && <p className="ai-evidence">Rationale: {rootCause.rationale}</p>}
+              </>
+            ) : (
+              <p className="empty-state">
+                {rootCause.rationale || 'Insufficient evidence — more investigation required.'}
+              </p>
+            ))}
+        </div>
+      )}
+
+      {canReview && (
+        <div className="ai-box full-width" style={{ marginTop: 16 }}>
+          <div className="ai-header">
+            <strong>Complaint Summary</strong>
+            <span className="ai-pill">AI-generated — advisory only</span>
+          </div>
+
+          {!summary && !summaryLoading && !summaryError && (
+            <button className="secondary-btn" onClick={fetchSummary}>
+              Generate Summary
+            </button>
+          )}
+
+          {summaryLoading && <p className="empty-state">Generating complaint summary...</p>}
+
+          {summaryError && (
+            <>
+              <div className="error-box">{summaryError}</div>
+              <button className="secondary-btn" onClick={fetchSummary}>
+                Retry
+              </button>
+            </>
+          )}
+
+          {summary && !summaryLoading && (
+            <p className={summary.sufficient_evidence ? undefined : 'empty-state'}>{summary.summary}</p>
+          )}
         </div>
       )}
 

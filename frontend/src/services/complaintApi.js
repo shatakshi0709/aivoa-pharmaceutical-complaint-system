@@ -71,6 +71,30 @@ class ComplaintApiService {
     return response.json();
   }
 
+  async getRootCauseRecommendation(id) {
+    const response = await fetch(`${API_BASE_URL}/complaints/${id}/root-cause-recommendation`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to get root cause recommendation: ${response.statusText}`);
+    }
+    return response.json();
+  }
+
+  async getComplaintSummary(id) {
+    const response = await fetch(`${API_BASE_URL}/complaints/${id}/summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || `Failed to get complaint summary: ${response.statusText}`);
+    }
+    return response.json();
+  }
+
   async markReady(id) {
     const response = await fetch(`${API_BASE_URL}/complaints/${id}/mark-ready`, {
       method: 'POST',

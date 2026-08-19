@@ -7,9 +7,11 @@ from app.models.audit_event import AuditEvent, AuditEventType
 from app.models.complaint import Complaint
 from app.models.qms_ledger import QmsLedgerEntry
 from app.models.user import User, UserRole
+from app.schemas.advisory import ComplaintSummaryRead, RootCauseRecommendationRead
 from app.schemas.audit import AuditEventRead
 from app.schemas.complaint import ComplaintCreate, ComplaintRead, ComplaintUpdate
 from app.schemas.qms_ledger import QmsLedgerRead
+from app.services.advisory_service import generate_complaint_summary, generate_root_cause_recommendation
 from app.services.ai_service import AIServiceUnavailableError, analyze_complaint_record, commit_complaint_record
 from app.services.audit_service import log_audit_event
 from app.services.complaint_service import (
@@ -157,6 +159,73 @@ def analyze_complaint(
         'validation_errors': result.validation_errors,
         'messages': result.messages,
     }
+
+
+@router.post(
+    '/{complaint_id}/root-cause-recommendation',
+    response_model=RootCauseRecommendationRead,
+    dependencies=[Depends(require_roles(*_REVIEWER_ROLES))],
+)
+def get_root_cause_recommendation(
+    complaint_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Optional bonus feature: advisory-only, computed on demand from the
+    existing complaint record and its latest AI analysis (if any). Never
+    persisted and never applied to the complaint automatically — a human
+    reviewer remains responsible for the actual root cause determination."""
+    complaint = _get_visible_complaint(db, complaint_id, current_user)
+
+    try:
+        result, model_name, provider_name = generate_root_cause_recommendation(complaint)
+    except AIServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail='Root cause recommendation is temporarily unavailable. You can still review this complaint manually.',
+        ) from exc
+
+    return RootCauseRecommendationRead(
+        complaint_id=complaint.id,
+        root_cause=result.root_cause,
+        sufficient_evidence=result.sufficient_evidence,
+        rationale=result.rationale,
+        confidence=result.confidence,
+        model_name=model_name,
+        provider=provider_name,
+    )
+
+
+@router.post(
+    '/{complaint_id}/summary',
+    response_model=ComplaintSummaryRead,
+    dependencies=[Depends(require_roles(*_REVIEWER_ROLES))],
+)
+def get_complaint_summary(
+    complaint_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Optional bonus feature: advisory-only, user-facing summary computed on
+    demand from the existing complaint record and its latest AI analysis (if
+    any). Never persisted and does not modify the complaint record."""
+    complaint = _get_visible_complaint(db, complaint_id, current_user)
+
+    try:
+        result, model_name, provider_name = generate_complaint_summary(complaint)
+    except AIServiceUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail='Complaint summary is temporarily unavailable. You can still review this complaint manually.',
+        ) from exc
+
+    return ComplaintSummaryRead(
+        complaint_id=complaint.id,
+        summary=result.summary,
+        sufficient_evidence=result.sufficient_evidence,
+        model_name=model_name,
+        provider=provider_name,
+    )
 
 
 @router.post('/{complaint_id}/mark-ready', response_model=ComplaintRead, dependencies=[Depends(require_roles(*_REVIEWER_ROLES))])
