@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Docker
+*.log
+
+# Uploaded document storage (runtime data, not source)
+backend/uploads/
+
+# IDE
+.vscode/
+.DS_Store

@@ -1,0 +1,23 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aivoa-postgres-local
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aivoa
+      POSTGRES_USER: aivoa_user
+      POSTGRES_PASSWORD: aivoa_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aivoa_user -d aivoa"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
